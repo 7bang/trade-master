@@ -1,5 +1,6 @@
-# Claude Code
-.claude/
+# Claude Code (로컬 설정은 제외, 프로젝트 스킬은 커밋)
+.claude/*
+!.claude/skills/
 
 # Windows reserved filenames
 nul

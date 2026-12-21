@@ -11,6 +11,7 @@ AI: Claude API — Edge Function `ai`를 통해서만 호출 (키는 앱에 포�
 ## Brand & Design (필독)
 
 **디자인·UI·문구 작업 전에 반드시 [`BRAND_GUIDE.md`](BRAND_GUIDE.md)를 먼저 읽는다.** (이름, 로고 사용 규칙, 색상 토큰, 글자 크기, 상태 표시 원칙)
+화면·위젯 작업은 `.claude/skills/trade-master-design/` 스킬도 따른다 (토큰 사용법, 기존 위젯 카탈로그, 완료 체크리스트).
 
 | 항목 | 위치 |
 |---|---|
