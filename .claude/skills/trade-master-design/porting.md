@@ -1,6 +1,7 @@
 # 외부 React 컴포넌트를 Flutter로 옮기기
 
-21st.dev, beautifului.dev 같은 사이트의 컴포넌트는 React + Tailwind다. 이 앱은 Flutter라서 그대로 쓸 수 없다.
+사용자가 외부 디자인(21st.dev, beautifului.dev 같은 사이트, 다른 앱 화면 캡처)을 보여주며 "이런 느낌으로"라고 할 때만 이 파일을 쓴다. 평소 화면 작업은 SKILL.md와 components.md로 충분하다.
+그런 사이트의 컴포넌트는 React + Tailwind다. 이 앱은 Flutter라서 그대로 쓸 수 없다.
 코드를 **디자인 명세**로만 읽고, 구조와 상태의 의도만 살려 폰거래장 온의 토큰으로 다시 만든다.
 
 ## 가져오기 전에
@@ -29,6 +30,15 @@
 | Dialog / Sheet / Toast | `showDialog`(확인), `showModalBottomSheet`(선택·수정), `context.showSuccess/showError` |
 | 영어 문구 | 짧은 존댓말 한국어, "받을 돈·줄 돈" 같은 상인 말 |
 | `useState` | 작은 UI 상태는 `StatefulWidget`, 공유 상태는 Riverpod provider |
+
+## 관리자 웹(admin-web)으로 옮길 때
+
+관리자 웹은 빌드 도구 없는 정적 HTML/JS(`admin-web/public/`)다. React·Tailwind를 들여오지 않는다.
+
+- 구조만 HTML로 옮기고, 색·모서리는 `index.html`의 CSS 변수(`var(--ink)`, `var(--line)`, `var(--radius)` …)로 바꾼다.
+- Tailwind 클래스를 쓰는 대신 기존 클래스(`.card`, `.tile`, `.table-wrap`, `.badge`, `.muted`, `.recv`/`.pay`)를 재사용하고, 없으면 `<style>`에 짧게 추가한다.
+- 차트는 dataviz 스킬 규칙과 `--chart` 색을 따른다.
+- DB 값·사용자 입력을 넣을 때는 반드시 `esc()`.
 
 ## 끝나고 나서
 
