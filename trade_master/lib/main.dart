@@ -10,6 +10,7 @@ import 'config/supabase_config.dart';
 import 'config/app_theme.dart';
 import 'providers/providers.dart';
 import 'widgets/main_navigation_shell.dart';
+import 'widgets/update_prompt.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/auth/signup_screen.dart';
 import 'screens/auth/business_setup_screen.dart';
@@ -24,6 +25,9 @@ import 'screens/transaction/transaction_detail_screen.dart';
 import 'screens/transaction/multi_transaction_form_screen.dart';
 import 'screens/settings/settings_screen.dart';
 import 'screens/settings/business_edit_screen.dart';
+
+/// 최상위 Navigator — 로그인 전·후 어느 화면에서든 업데이트 팝업을 띄우기 위해 사용
+final rootNavigatorKey = GlobalKey<NavigatorState>();
 
 void main() async {
   // Flutter 초기화
@@ -55,11 +59,25 @@ class MyApp extends ConsumerStatefulWidget {
 
 class _MyAppState extends ConsumerState<MyApp> {
   late final GoRouter _router;
+  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
     super.initState();
     _router = _createRouter();
+    // 업데이트 알림: 앱을 열 때 + 다른 앱에 갔다가 돌아올 때
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => UpdatePrompt.check(rootNavigatorKey),
+    );
+    _lifecycle = AppLifecycleListener(
+      onResume: () => UpdatePrompt.check(rootNavigatorKey),
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
   }
 
   @override
@@ -86,6 +104,7 @@ class _MyAppState extends ConsumerState<MyApp> {
   // 라우터 생성
   GoRouter _createRouter() {
     return GoRouter(
+      navigatorKey: rootNavigatorKey,
       initialLocation: '/',
       redirect: (context, state) async {
         final user = ref.read(supabaseServiceProvider).currentUser;

@@ -354,7 +354,8 @@
       <td><strong>${esc(a.title)}</strong>
         <div class="muted small">${esc(String(a.body).slice(0, 60))}${String(a.body).length > 60 ? '…' : ''}</div></td>
       <td>${a.is_published ? '<span class="badge b-pub">✓ 게시</span>' : '<span class="badge b-draft">○ 숨김</span>'}
-        ${a.is_important ? ' <span class="badge b-imp">! 팝업</span>' : ''}</td>
+        ${a.is_important ? ' <span class="badge b-imp">! 팝업</span>' : ''}
+        ${a.max_app_version ? ` <span class="badge b-churned" title="이 버전 미만 앱에만 보임">&lt; ${esc(a.max_app_version)}</span>` : ''}</td>
       <td class="num small">${esc(kst(a.published_at))}</td>
       <td class="r num">${n(a.read_count)}</td>
     </tr>`).join('') || '<tr><td colspan="4" class="muted center">아직 공지가 없습니다</td></tr>';
@@ -374,7 +375,7 @@
 
   async function renderNoticeForm(id) {
     const isNew = id === 'new';
-    let a = { title: '', body: '', link_url: '', link_label: '', is_important: false, is_published: false };
+    let a = { title: '', body: '', link_url: '', link_label: '', is_important: false, is_published: false, max_app_version: '' };
     if (!isNew) {
       const found = (await rpc('admin_announcements')).find((x) => x.id === id);
       if (!found) throw new Error('공지를 찾을 수 없습니다.');
@@ -391,6 +392,9 @@
         <input id="f-url" type="url" placeholder="https://" pattern="https://.+" value="${esc(a.link_url || '')}">
         <label for="f-label">링크 버튼 글자 (선택, 비우면 "자세히 보기")</label>
         <input id="f-label" type="text" maxlength="30" value="${esc(a.link_label || '')}">
+        <label for="f-maxv">이 버전 미만 앱에만 보이기 (선택, 예: 1.3.0 — 업데이트 안내용. 비우면 모두에게)</label>
+        <input id="f-maxv" type="text" pattern="\\d{1,4}\\.\\d{1,4}\\.\\d{1,4}" placeholder="비우면 모두에게" value="${esc(a.max_app_version || '')}">
+        <div class="hint">1.3.0 이상 앱이 걸러냅니다. 1.2.0 이하 앱은 이 설정을 모르므로 그대로 보입니다.</div>
         <label class="check"><input id="f-imp" type="checkbox" ${a.is_important ? 'checked' : ''}> 팝업으로 알리기 (앱을 열 때 안 읽은 사람에게 한 번)</label>
         <label class="check"><input id="f-pub" type="checkbox" ${a.is_published ? 'checked' : ''}> 게시하기 (끄면 앱에 보이지 않음)</label>
         ${!isNew && a.published_at ? `<div class="hint">처음 게시: ${esc(kst(a.published_at))} · 읽은 사람 ${n(a.read_count)}명</div>` : ''}
@@ -415,6 +419,7 @@
           p_link_label: form.querySelector('#f-label').value.trim() || null,
           p_is_important: form.querySelector('#f-imp').checked,
           p_is_published: form.querySelector('#f-pub').checked,
+          p_max_app_version: form.querySelector('#f-maxv').value.trim() || null,
         });
         location.hash = '#/notices';
       } catch (err) {
@@ -433,6 +438,66 @@
     });
   }
 
+  // ── 화면: 앱 버전 (업데이트 알림) ─────────────────────────────────────
+  const SEMVER = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/;
+
+  async function renderVersions() {
+    const list = await rpc('admin_app_versions');
+    const v = list.find((x) => x.platform === 'android');
+    if (!v) throw new Error('android 버전 설정이 없습니다. migration을 확인하세요.');
+    app.innerHTML = `<h1>앱 버전 (업데이트 알림)</h1>
+      <p class="muted">앱을 열 때와 앱으로 돌아올 때 아래 버전과 비교해 팝업을 띄웁니다. Android만 해당합니다.</p>
+      <div class="card" style="margin-bottom:12px">
+        <dl class="kv">
+          <dt>최신 버전보다 낮음</dt><dd><span class="badge b-imp">선택 업데이트</span> [나중에] · [업데이트], 같은 버전은 하루 한 번만</dd>
+          <dt>최소 버전보다 낮음</dt><dd><span class="badge b-caution">! 강제 업데이트</span> [업데이트]만, 닫을 수 없음</dd>
+        </dl>
+      </div>
+      <div class="note" style="margin-bottom:12px">Play 스토어에 새 버전이 <strong>공개된 뒤</strong> 최신 버전을 올리세요.
+        강제 업데이트(최소 버전)는 옛 앱이 망가지는 변경이 있을 때만 올립니다.
+        1.2.0 이하 앱에는 이 기능이 없으니, 공지사항에서 "이 버전 미만에게만" 공지로 알리세요.</div>
+      <form class="card form" id="vf">
+        <label for="v-latest">최신 버전 (예: 1.3.0)</label>
+        <input id="v-latest" type="text" required pattern="\\d{1,4}\\.\\d{1,4}\\.\\d{1,4}" value="${esc(v.latest_version)}">
+        <label for="v-min">최소 버전 — 이보다 낮으면 강제 업데이트</label>
+        <input id="v-min" type="text" required pattern="\\d{1,4}\\.\\d{1,4}\\.\\d{1,4}" value="${esc(v.min_version)}">
+        <label for="v-msg">팝업 문구 (선택, 500자까지 — 비우면 기본 문구)</label>
+        <textarea id="v-msg" maxlength="500" style="min-height:120px">${esc(v.message || '')}</textarea>
+        <label for="v-url">스토어 주소 (인앱 업데이트가 안 될 때 엽니다)</label>
+        <input id="v-url" type="url" required pattern="https://.+" value="${esc(v.store_url)}">
+        <div class="hint">마지막 변경: ${esc(kst(v.updated_at))}</div>
+        <div class="actions"><button class="btn primary" type="submit">저장</button></div>
+        <div id="verr"></div>
+      </form>`;
+    const form = app.querySelector('#vf');
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const latest = form.querySelector('#v-latest').value.trim();
+      const min = form.querySelector('#v-min').value.trim();
+      const err = form.querySelector('#verr');
+      if (!SEMVER.test(latest) || !SEMVER.test(min)) {
+        err.innerHTML = '<div class="error">버전은 1.3.0 처럼 숫자 세 개로 적어주세요.</div>';
+        return;
+      }
+      if (min !== v.min_version && !confirm(`최소 버전을 ${min}(으)로 바꾸면, 그보다 낮은 앱은 업데이트 전까지 쓸 수 없습니다. 저장할까요?`)) return;
+      const btn = form.querySelector('button[type=submit]');
+      btn.disabled = true; btn.textContent = '저장 중…';
+      try {
+        await rpc('admin_save_app_version', {
+          p_platform: 'android',
+          p_latest_version: latest,
+          p_min_version: min,
+          p_message: form.querySelector('#v-msg').value.trim() || null,
+          p_store_url: form.querySelector('#v-url').value.trim(),
+        });
+        await renderVersions();
+      } catch (ex) {
+        err.innerHTML = `<div class="error">${esc(ex.message)}</div>`;
+        btn.disabled = false; btn.textContent = '저장';
+      }
+    });
+  }
+
   // ── 라우팅 ─────────────────────────────────────────────────────────────
   async function route(aiDays) {
     const [, page = 'overview', id] = location.hash.split('/');
@@ -446,6 +511,7 @@
       else if (page === 'ai') await renderAi(typeof aiDays === 'number' ? aiDays : 30);
       else if (page === 'notices') await renderNotices();
       else if (page === 'notice' && id) await renderNoticeForm(id);
+      else if (page === 'versions') await renderVersions();
       else await renderOverview();
       scrollTo(0, 0);
     } catch (e) {

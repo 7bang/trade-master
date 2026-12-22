@@ -8,6 +8,7 @@ import '../../providers/providers.dart';
 import '../../utils/formatters.dart';
 import '../../utils/snackbars.dart';
 import '../../widgets/common_widgets.dart';
+import '../../widgets/update_prompt.dart';
 
 /// 읽음 표시 후 빨간 점·팝업 갱신 (실패해도 화면은 그대로 — 다음에 다시 표시될 뿐)
 Future<void> markAnnouncementRead(WidgetRef ref, Announcement a) async {
@@ -210,6 +211,9 @@ class ImportantAnnouncementPopup {
 
   static Future<void> maybeShow(BuildContext context, WidgetRef ref) async {
     if (_shownThisSession) return;
+    // 업데이트 팝업이 먼저 — 두 창이 겹치지 않게 끝날 때까지 기다린다
+    await UpdatePrompt.idle;
+    if (!context.mounted) return;
     List<Announcement> all;
     Set<String> read;
     try {

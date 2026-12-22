@@ -7,6 +7,7 @@ import '../models/transaction_summary.dart';
 import '../models/announcement.dart';
 import '../models/db_columns.dart';
 import '../utils/app_exception.dart';
+import '../utils/app_version.dart';
 
 class SupabaseService {
   final SupabaseClient _client = Supabase.instance.client;
@@ -404,6 +405,22 @@ class SupabaseService {
     }
   }
 
+  // ========== 업데이트 알림 ==========
+
+  /// 최신·최소 버전 (로그인 전에도 읽을 수 있음). 행이 없으면 null
+  Future<AppVersionInfo?> getAppVersionInfo({String platform = 'android'}) async {
+    try {
+      final row = await _client
+          .from('app_versions')
+          .select('latest_version, min_version, message, store_url')
+          .eq('platform', platform)
+          .maybeSingle();
+      return row == null ? null : AppVersionInfo.fromJson(row);
+    } catch (e) {
+      throw AppException.from(e, '앱 버전 확인');
+    }
+  }
+
   // ========== 공지사항 ==========
 
   /// 게시된 공지 (최신순) — RLS가 게시된 것만 돌려준다
@@ -411,7 +428,7 @@ class SupabaseService {
     try {
       final response = await _client
           .from('announcements')
-          .select('id, title, body, link_url, link_label, is_important, published_at')
+          .select('id, title, body, link_url, link_label, is_important, published_at, max_app_version')
           .order('published_at', ascending: false)
           .limit(100);
       return (response as List)

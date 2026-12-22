@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/supabase_service.dart';
 import '../services/share_service.dart';
@@ -8,6 +9,7 @@ import '../models/product.dart';
 import '../models/transaction.dart';
 import '../models/transaction_summary.dart';
 import '../models/announcement.dart';
+import '../utils/app_version.dart';
 
 // ========== 서비스 Providers ==========
 
@@ -134,12 +136,23 @@ final statementDataProvider = FutureProvider.family<StatementData, String>(
   },
 );
 
+// ========== 앱 정보 ==========
+
+/// 설치된 앱 정보 (버전 표시·업데이트 비교)
+final packageInfoProvider = FutureProvider<PackageInfo>(
+  (ref) => PackageInfo.fromPlatform(),
+);
+
 // ========== 공지사항 Providers ==========
 
-/// 게시된 공지 (최신순)
+/// 게시된 공지 (최신순) — 이 앱 버전에 보일 것만 (max_app_version)
 final announcementsProvider = FutureProvider<List<Announcement>>((ref) async {
   ref.watch(currentUserProvider); // 로그인 계정이 바뀌면 다시 불러옴
-  return ref.watch(supabaseServiceProvider).getAnnouncements();
+  final all = await ref.watch(supabaseServiceProvider).getAnnouncements();
+  final current = (await ref.watch(packageInfoProvider.future)).version;
+  return all
+      .where((a) => isVisibleForVersion(maxAppVersion: a.maxAppVersion, current: current))
+      .toList();
 });
 
 /// 내가 읽은 공지 id
